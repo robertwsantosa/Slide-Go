@@ -656,18 +656,35 @@ export class RaceEngine {
   }
 
   private applyTrackEnvironment(track: TrackConfig, isTrial: boolean): void {
+    const isInitialLoad = this.trackBundle === null;
     if (this.trackBundle) {
       this.scene.remove(this.trackBundle.root);
       this.trackBundle.dispose();
       this.trackBundle = null;
     }
 
-    this.scene.background = new THREE.Color(track.palette.skyHorizon);
-    this.scene.fog = new THREE.FogExp2(track.palette.fogColor, 0.0072);
+    const skyBg = new THREE.Color(track.palette.skyHorizon);
+    const skyLum = 0.2126 * skyBg.r + 0.7152 * skyBg.g + 0.0722 * skyBg.b;
+    const isBrightDay = track.environmentStyle === 'tropical_future' || skyLum > 0.35;
 
-    this.hemiLight.color.set(track.palette.railSecondary);
-    this.hemiLight.groundColor.set(track.palette.skyTop);
-    this.rimLight.color.set(track.palette.accentCool);
+    this.scene.background = skyBg;
+    this.scene.fog = new THREE.FogExp2(track.palette.fogColor, isBrightDay ? 0.0046 : 0.0072);
+
+    if (isBrightDay) {
+      this.hemiLight.color.set(0xfffbeb);
+      this.hemiLight.groundColor.set(track.environmentStyle === 'tropical_future' ? 0x2d6a3e : 0x475569);
+      this.hemiLight.intensity = 1.18;
+      this.keyLight.intensity = 1.65;
+      this.rimLight.color.set(track.palette.accentWarm);
+      this.rimLight.intensity = 0.72;
+    } else {
+      this.hemiLight.color.set(track.palette.railSecondary);
+      this.hemiLight.groundColor.set(track.palette.skyTop);
+      this.hemiLight.intensity = 0.92;
+      this.keyLight.intensity = 1.55;
+      this.rimLight.color.set(track.palette.accentCool);
+      this.rimLight.intensity = 0.85;
+    }
 
     this.trackIsTrial = isTrial;
     this.trackBundle = buildTrackBundle(
@@ -678,7 +695,7 @@ export class RaceEngine {
     );
     this.scene.add(this.trackBundle.root);
 
-    if (!this.isSoftwareGl) {
+    if (isInitialLoad && !this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
     }
   }

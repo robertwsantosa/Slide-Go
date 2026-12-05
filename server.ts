@@ -388,7 +388,7 @@ async function startServer() {
       try {
         const config: Record<string, unknown> = {
           systemInstruction:
-            'You are a 3D arcade racing level designer for "Slide & Go". Analyze the uploaded photo and extract its dominant mood, color palette (ensuring high contrast between dark/readable roadBase and glowing roadLaneLine/railPrimary/railSecondary), elevation rhythm (12 segments of flat/up/down), narrow lane bottlenecks, and fitting comical obstacle mix.',
+            'You are a 3D arcade racing level designer for "Slide & Go". Analyze the uploaded photo and faithfully extract its REAL dominant brightness, mood, and color palette — do NOT force dark night colors on a bright, sunny, cream, pastel, or indoor mural photo! Match environmentStyle accurately: "tropical_future" for greenery/trees/plants/durians/parks/tropical murals, "sunset_boulevard" for beaches/warm golden skies, "retro_arcade" for colorful pop-art/arcades/grids, "cyber_highway" for sleek modern offices/bridges/highways, and "neon_alley" only for dark night streets. Ensure strong visual contrast between roadBase and roadLaneLine/railPrimary/railSecondary so the 4 lanes are easy to read. Also output 12 elevation segments (flat/up/down), narrow lane bottlenecks, and fitting comical obstacle mix.',
           responseMimeType: 'application/json',
           responseSchema: trackResponseSchema,
         };
