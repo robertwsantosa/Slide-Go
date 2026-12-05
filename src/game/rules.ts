@@ -29,9 +29,23 @@ export const HEAD_CALIBRATION_WINDOW_DEG = 18;
 export const MOUTH_JUMP_TRIGGER = 0.55;
 export const MOUTH_JUMP_RESET = 0.30;
 
-export const SHRUG_TRIGGER_RATIO = 0.10;
-export const SHRUG_RESET_RATIO = 0.045;
+// Head-bob jump thresholds (normalized image Y: smaller Y = higher on screen)
+export const HEAD_BOB_EMA_ALPHA = 0.45;
+export const HEAD_BOB_BASELINE_DRIFT = 0.03;
+export const HEAD_BOB_TRIGGER_DELTA = 0.032;
+export const HEAD_BOB_RESET_DELTA = 0.012;
+export const HEAD_BOB_COOLDOWN_MS = 520;
+
+// Shoulder shrug threshold reduced by 5% (0.10 -> 0.095) for easier activation
+export const SHRUG_TRIGGER_RATIO = 0.095;
+export const SHRUG_RESET_RATIO = 0.042;
 export const SHRUG_COOLDOWN_MS = 1000;
+
+// Hand-raise power-up thresholds (normalized wrist height above corresponding shoulder)
+export const HAND_RAISE_TRIGGER_OFFSET = 0.06;
+export const HAND_RAISE_RESET_OFFSET = -0.02;
+export const HAND_RAISE_MIN_VISIBILITY = 0.35;
+export const HAND_RAISE_COOLDOWN_MS = 1000;
 
 export function getLaneCenterX(lane: number): number {
   const clamped = Math.max(0, Math.min(LANE_COUNT - 1, Math.round(lane)));
@@ -268,6 +282,150 @@ export function stepShoulderShrug(
     state: { ...state, armed, lastTriggerMs },
     triggered,
     liftRatio: Math.max(0, maxLift),
+  };
+}
+
+/**
+ * Head-bob jump detector (upward bounce of nose/head landmark above resting baseline):
+ * - Smooths headY with fast EMA, slowly adapts baseline when settled so posture shifts stay accurate
+ * - Upward delta >= 0.032 triggers jump; <= 0.012 resets; 520ms cooldown
+ */
+export interface HeadBobJumpState {
+  baselineHeadY: number;
+  smoothedHeadY: number;
+  initialized: boolean;
+  armed: boolean;
+  lastTriggerMs: number;
+}
+
+export function createHeadBobJumpState(initialHeadY = 0.45): HeadBobJumpState {
+  return {
+    baselineHeadY: initialHeadY,
+    smoothedHeadY: initialHeadY,
+    initialized: false,
+    armed: true,
+    lastTriggerMs: -10000,
+  };
+}
+
+export function stepHeadBobJump(
+  state: HeadBobJumpState,
+  rawHeadY: number,
+  nowMs: number
+): { state: HeadBobJumpState; triggered: boolean; liftDelta: number } {
+  if (!state.initialized) {
+    return {
+      state: {
+        baselineHeadY: rawHeadY,
+        smoothedHeadY: rawHeadY,
+        initialized: true,
+        armed: true,
+        lastTriggerMs: state.lastTriggerMs,
+      },
+      triggered: false,
+      liftDelta: 0,
+    };
+  }
+
+  const smoothed = state.smoothedHeadY + HEAD_BOB_EMA_ALPHA * (rawHeadY - state.smoothedHeadY);
+  const liftDelta = state.baselineHeadY - smoothed; // positive when head moves UP
+
+  let baseline = state.baselineHeadY;
+  // Gently track slow posture drift when not actively bobbing upward
+  if (state.armed && liftDelta < HEAD_BOB_TRIGGER_DELTA * 0.55) {
+    baseline += HEAD_BOB_BASELINE_DRIFT * (smoothed - baseline);
+  }
+
+  let armed = state.armed;
+  let lastTriggerMs = state.lastTriggerMs;
+  let triggered = false;
+
+  if (!armed && liftDelta <= HEAD_BOB_RESET_DELTA) {
+    armed = true;
+  }
+
+  if (armed && liftDelta >= HEAD_BOB_TRIGGER_DELTA && nowMs - lastTriggerMs >= HEAD_BOB_COOLDOWN_MS) {
+    triggered = true;
+    armed = false;
+    lastTriggerMs = nowMs;
+  }
+
+  return {
+    state: {
+      baselineHeadY: baseline,
+      smoothedHeadY: smoothed,
+      initialized: true,
+      armed,
+      lastTriggerMs,
+    },
+    triggered,
+    liftDelta: Math.max(0, liftDelta),
+  };
+}
+
+/**
+ * Hand-raise power-up detector using MediaPipe Pose wrist landmarks relative to shoulders:
+ * - Either visible wrist lifted >= 0.06 above its shoulder triggers power-up
+ * - Dropping back to/below shoulder (<= -0.02) re-arms; 1000ms cooldown
+ */
+export interface HandRaiseState {
+  armed: boolean;
+  lastTriggerMs: number;
+}
+
+export function createHandRaiseState(): HandRaiseState {
+  return { armed: true, lastTriggerMs: -10000 };
+}
+
+export function stepHandRaise(
+  state: HandRaiseState,
+  leftShoulderY: number,
+  rightShoulderY: number,
+  leftWrist: { y: number; visibility?: number } | null | undefined,
+  rightWrist: { y: number; visibility?: number } | null | undefined,
+  nowMs: number
+): { state: HandRaiseState; triggered: boolean; raiseOffset: number } {
+  let maxOffset = -1;
+
+  if (
+    leftWrist &&
+    (leftWrist.visibility === undefined || leftWrist.visibility >= HAND_RAISE_MIN_VISIBILITY) &&
+    leftWrist.y >= -0.05 &&
+    leftWrist.y <= 1.05
+  ) {
+    maxOffset = Math.max(maxOffset, leftShoulderY - leftWrist.y);
+  }
+  if (
+    rightWrist &&
+    (rightWrist.visibility === undefined || rightWrist.visibility >= HAND_RAISE_MIN_VISIBILITY) &&
+    rightWrist.y >= -0.05 &&
+    rightWrist.y <= 1.05
+  ) {
+    maxOffset = Math.max(maxOffset, rightShoulderY - rightWrist.y);
+  }
+
+  let armed = state.armed;
+  let lastTriggerMs = state.lastTriggerMs;
+  let triggered = false;
+
+  if (!armed && maxOffset <= HAND_RAISE_RESET_OFFSET) {
+    armed = true;
+  }
+
+  if (
+    armed &&
+    maxOffset >= HAND_RAISE_TRIGGER_OFFSET &&
+    nowMs - lastTriggerMs >= HAND_RAISE_COOLDOWN_MS
+  ) {
+    triggered = true;
+    armed = false;
+    lastTriggerMs = nowMs;
+  }
+
+  return {
+    state: { armed, lastTriggerMs },
+    triggered,
+    raiseOffset: Math.max(0, maxOffset),
   };
 }
 

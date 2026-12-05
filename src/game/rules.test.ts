@@ -6,6 +6,8 @@ import {
   computeCountdownSchedule,
   computeNormalizedCruiseSpeed,
   computeRacerRankings,
+  createHandRaiseState,
+  createHeadBobJumpState,
   createHeadTiltState,
   createShoulderShrugState,
   evaluateCalibrationSample,
@@ -14,6 +16,9 @@ import {
   pickOpponentLoadouts,
   sanitizePersona,
   sanitizeTrackConfig,
+  SHRUG_TRIGGER_RATIO,
+  stepHandRaise,
+  stepHeadBobJump,
   stepHeadTiltSteering,
   stepMouthJump,
   stepShoulderShrug,
@@ -124,8 +129,59 @@ test('shoulder shrug detects >=10% lift of either shoulder with head-bob compens
   state = r.state;
   assert.equal(r.triggered, false);
 
-  // After 1000ms cooldown (at 2200ms) -> left shoulder alone triggers!
-  r = stepShoulderShrug(state, 0.66, 0.70, 0.30, 0.40, 2200);
+  // After 1000ms cooldown (at 2200ms) -> left shoulder alone triggers at reduced 9.5% threshold!
+  assert.equal(SHRUG_TRIGGER_RATIO, 0.095);
+  r = stepShoulderShrug(state, 0.671, 0.70, 0.30, 0.40, 2200); // lift = 0.029 / 0.30 = 9.67%
+  assert.equal(r.triggered, true);
+});
+
+test('head bob jump triggers on quick upward nod, resets on return, and enforces cooldown', () => {
+  let state = createHeadBobJumpState(0.45);
+  let r = stepHeadBobJump(state, 0.45, 100);
+  state = r.state;
+  assert.equal(r.triggered, false);
+
+  // Quick upward bob from 0.45 to 0.39 (converges over 2 frames above 0.032 delta)
+  r = stepHeadBobJump(state, 0.39, 140);
+  state = r.state;
+  const r2 = stepHeadBobJump(state, 0.39, 180);
+  state = r2.state;
+  assert.equal(r.triggered || r2.triggered, true);
+  assert.equal(state.armed, false);
+
+  // Return to rest re-arms
+  for (let i = 0; i < 6; i++) {
+    const res = stepHeadBobJump(state, 0.45, 220 + i * 40);
+    state = res.state;
+  }
+  assert.equal(state.armed, true);
+});
+
+test('hand raise triggers when either visible wrist rises above shoulder with hysteresis & cooldown', () => {
+  let state = createHandRaiseState();
+  // Wrists resting below shoulders
+  let r = stepHandRaise(state, 0.70, 0.70, { y: 0.85, visibility: 0.9 }, { y: 0.85, visibility: 0.9 }, 1000);
+  assert.equal(r.triggered, false);
+
+  // Low-visibility phantom wrist is ignored
+  r = stepHandRaise(r.state, 0.70, 0.70, { y: 0.40, visibility: 0.1 }, { y: 0.85, visibility: 0.9 }, 1100);
+  assert.equal(r.triggered, false);
+
+  // Right hand clearly raised above shoulder (0.70 - 0.58 = 0.12 >= 0.06)
+  r = stepHandRaise(r.state, 0.70, 0.70, { y: 0.85, visibility: 0.9 }, { y: 0.58, visibility: 0.85 }, 1200);
+  assert.equal(r.triggered, true);
+  assert.equal(r.state.armed, false);
+
+  // Hand lowered below shoulder re-arms
+  r = stepHandRaise(r.state, 0.70, 0.70, { y: 0.85, visibility: 0.9 }, { y: 0.78, visibility: 0.9 }, 1500);
+  assert.equal(r.state.armed, true);
+
+  // Within 1000ms cooldown -> suppressed
+  r = stepHandRaise(r.state, 0.70, 0.70, { y: 0.55, visibility: 0.9 }, { y: 0.78, visibility: 0.9 }, 1900);
+  assert.equal(r.triggered, false);
+
+  // After cooldown -> left hand triggers!
+  r = stepHandRaise(r.state, 0.70, 0.70, { y: 0.55, visibility: 0.9 }, { y: 0.78, visibility: 0.9 }, 2300);
   assert.equal(r.triggered, true);
 });
 

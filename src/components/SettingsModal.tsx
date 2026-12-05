@@ -1,6 +1,6 @@
 import React from 'react';
 import { LogIn, LogOut, Trophy, Volume2, VolumeX, Camera, X } from 'lucide-react';
-import type { User } from 'firebase/auth';
+import type { AuthUser } from '../services/backend';
 import type { RaceHistoryEntry, RaceSettings } from '../game/types';
 import { CHARACTERS, KARTS } from '../game/presets';
 import { formatRaceTime } from '../game/rules';
@@ -8,7 +8,7 @@ import { formatRaceTime } from '../game/rules';
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
-  user: User | null;
+  user: AuthUser | null;
   authBusy: boolean;
   authError: string | null;
   onSignIn: () => void;
@@ -194,6 +194,86 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
+          {/* Webcam Gesture Action Toggles */}
+          <section className="space-y-3">
+            <h3 className="text-sm font-bold text-amber-300">Webcam Action Controls</h3>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#131b2e] p-4">
+                <div className="text-xs font-bold tracking-wide text-slate-300 uppercase">
+                  Jump Action
+                </div>
+                <div className="grid grid-cols-2 gap-2" role="group" aria-label="Jump action gesture">
+                  <button
+                    type="button"
+                    aria-pressed={settings.jumpAction === 'mouth_open'}
+                    onClick={() => onUpdateSettings({ jumpAction: 'mouth_open' })}
+                    className={`rounded-lg border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      settings.jumpAction === 'mouth_open'
+                        ? 'border-sky-400 bg-sky-500/20 text-white'
+                        : 'border-white/10 bg-black/20 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Mouth Open
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={settings.jumpAction === 'head_bob'}
+                    onClick={() => onUpdateSettings({ jumpAction: 'head_bob' })}
+                    className={`rounded-lg border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      settings.jumpAction === 'head_bob'
+                        ? 'border-sky-400 bg-sky-500/20 text-white'
+                        : 'border-white/10 bg-black/20 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Head Bob
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  {settings.jumpAction === 'mouth_open'
+                    ? 'Open your mouth wide to hop over obstacles.'
+                    : 'Give a quick upward head bob to hop over obstacles.'}
+                </p>
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#131b2e] p-4">
+                <div className="text-xs font-bold tracking-wide text-slate-300 uppercase">
+                  Power-Up Action
+                </div>
+                <div className="grid grid-cols-2 gap-2" role="group" aria-label="Power-up action gesture">
+                  <button
+                    type="button"
+                    aria-pressed={settings.powerUpAction === 'shoulder_shrug'}
+                    onClick={() => onUpdateSettings({ powerUpAction: 'shoulder_shrug' })}
+                    className={`rounded-lg border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      settings.powerUpAction === 'shoulder_shrug'
+                        ? 'border-amber-400 bg-amber-500/20 text-white'
+                        : 'border-white/10 bg-black/20 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Shoulder Shrug
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={settings.powerUpAction === 'hand_raise'}
+                    onClick={() => onUpdateSettings({ powerUpAction: 'hand_raise' })}
+                    className={`rounded-lg border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      settings.powerUpAction === 'hand_raise'
+                        ? 'border-amber-400 bg-amber-500/20 text-white'
+                        : 'border-white/10 bg-black/20 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Hand Raise
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  {settings.powerUpAction === 'shoulder_shrug'
+                    ? 'Lift either shoulder slightly upward to fire power-ups.'
+                    : 'Raise either hand above shoulder level on screen.'}
+                </p>
+              </div>
+            </div>
+          </section>
+
           {/* Race History */}
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
@@ -241,8 +321,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </p>
             <ul className="list-disc space-y-1 pl-4 text-slate-300">
               <li><strong>Head Tilt Steer:</strong> Tilt left/right past 10° to switch lanes; hold past 20° for rapid multi-lane slide.</li>
-              <li><strong>Mouth Open Jump:</strong> Open mouth wide to hop cleanly over cones, kopi spills, durian bins, and STOP LAH! barriers.</li>
-              <li><strong>Shoulder Shrug Power-Up:</strong> Shrug either or both shoulders upward to deploy your held Speed Booster, Ducky Bubble Mine, or Glue Shot.</li>
+              <li>
+                <strong>{settings.jumpAction === 'mouth_open' ? 'Mouth Open Jump:' : 'Head Bob Jump:'}</strong>{' '}
+                {settings.jumpAction === 'mouth_open'
+                  ? 'Open mouth wide to hop cleanly over cones, kopi spills, durian bins, and STOP LAH! barriers.'
+                  : 'Bounce your head briefly upward to hop cleanly over cones, kopi spills, durian bins, and STOP LAH! barriers.'}
+              </li>
+              <li>
+                <strong>{settings.powerUpAction === 'shoulder_shrug' ? 'Shoulder Shrug Power-Up:' : 'Hand Raise Power-Up:'}</strong>{' '}
+                {settings.powerUpAction === 'shoulder_shrug'
+                  ? 'Shrug either or both shoulders upward to deploy your held Speed Booster, Bubble Mine, or Glue Shot.'
+                  : 'Raise either hand above your shoulder in frame to deploy your held Speed Booster, Bubble Mine, or Glue Shot.'}
+              </li>
               <li><strong>Keyboard Fallback:</strong> A/D or Left/Right steer, W/Up jump, Space power-up, P/Esc pause, R restart, M mute.</li>
             </ul>
           </section>

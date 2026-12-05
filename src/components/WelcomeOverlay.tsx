@@ -1,11 +1,13 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
-import type { CharacterId, KartId } from '../game/types';
+import type { CharacterId, JumpGestureMode, KartId, PowerUpGestureMode } from '../game/types';
 import { CHARACTERS, KARTS } from '../game/presets';
 
 interface WelcomeOverlayProps {
   characterId: CharacterId;
   kartId: KartId;
+  jumpAction: JumpGestureMode;
+  powerUpAction: PowerUpGestureMode;
   onCycleCharacter: (dir: -1 | 1) => void;
   onCycleKart: (dir: -1 | 1) => void;
   onOpenSettings: () => void;
@@ -18,6 +20,8 @@ interface WelcomeOverlayProps {
 export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
   characterId,
   kartId,
+  jumpAction,
+  powerUpAction,
   onCycleCharacter,
   onCycleKart,
   onOpenSettings,
@@ -28,6 +32,8 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
 }) => {
   const activeChar = CHARACTERS.find((c) => c.id === characterId) ?? CHARACTERS[0];
   const activeKart = KARTS.find((k) => k.id === kartId) ?? KARTS[0];
+  const powerUpLabel = powerUpAction === 'hand_raise' ? 'hand raise' : 'shoulder shrug';
+  const jumpLabel = jumpAction === 'head_bob' ? 'head bob' : 'opening-mouth';
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4 sm:p-6">
@@ -211,7 +217,7 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
             </p>
           )}
           <p className="text-xs sm:text-sm font-semibold text-white">
-            Control: Steering by head tilt, Power-up by shoulder shrug &amp; Jumping by opening-mouth
+            Control: Steering by head tilt, Power-up by {powerUpLabel} &amp; Jumping by {jumpLabel}
           </p>
           <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
             Keyboard fallback: A / D or Arrows to steer · W / Up to jump · Space for power-up · P to pause

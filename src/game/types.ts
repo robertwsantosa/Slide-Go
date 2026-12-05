@@ -135,12 +135,17 @@ export interface TrackConfig {
   modelUsed?: string;
 }
 
+export type JumpGestureMode = 'mouth_open' | 'head_bob';
+export type PowerUpGestureMode = 'shoulder_shrug' | 'hand_raise';
+
 export interface RaceSettings {
   playerMode: 'single' | 'pvp_future';
   cameraMode: 'third_person';
   sfxEnabled: boolean;
   voiceEnabled: boolean;
   cameraEnabled: boolean;
+  jumpAction: JumpGestureMode;
+  powerUpAction: PowerUpGestureMode;
 }
 
 export interface RacerHudDot {

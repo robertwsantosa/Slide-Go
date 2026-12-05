@@ -9,7 +9,13 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import type { PowerUpType, RaceHudSnapshot, TrackerTelemetry } from '../game/types';
+import type {
+  JumpGestureMode,
+  PowerUpGestureMode,
+  PowerUpType,
+  RaceHudSnapshot,
+  TrackerTelemetry,
+} from '../game/types';
 import { formatRaceTime } from '../game/rules';
 
 interface RaceHudProps {
@@ -18,6 +24,8 @@ interface RaceHudProps {
   webcamStream: MediaStream | null;
   muted: boolean;
   touchMode: boolean;
+  jumpAction: JumpGestureMode;
+  powerUpAction: PowerUpGestureMode;
   onToggleMute: () => void;
   onRestart: () => void;
   onPause: () => void;
@@ -78,6 +86,8 @@ const RaceHudComponent: React.FC<RaceHudProps> = ({
   webcamStream,
   muted,
   touchMode,
+  jumpAction,
+  powerUpAction,
   onToggleMute,
   onRestart,
   onPause,
@@ -316,7 +326,7 @@ const RaceHudComponent: React.FC<RaceHudProps> = ({
             </div>
           </div>
 
-          {/* Mouth Jump & Shrug Power Readouts */}
+          {/* Jump & Power-Up Action Readouts */}
           <div className="grid grid-cols-2 gap-1.5 text-center text-[10px] font-bold">
             <div
               className={`rounded-md border px-1.5 py-1 ${
@@ -325,7 +335,7 @@ const RaceHudComponent: React.FC<RaceHudProps> = ({
                   : 'border-white/10 bg-white/5 text-slate-400'
               }`}
             >
-              MOUTH JUMP
+              {jumpAction === 'head_bob' ? 'HEAD BOB' : 'MOUTH JUMP'}
             </div>
             <div
               className={`rounded-md border px-1.5 py-1 ${
@@ -334,7 +344,7 @@ const RaceHudComponent: React.FC<RaceHudProps> = ({
                   : 'border-white/10 bg-white/5 text-slate-400'
               }`}
             >
-              SHRUG PWR
+              {powerUpAction === 'hand_raise' ? 'HAND PWR' : 'SHRUG PWR'}
             </div>
           </div>
         </div>

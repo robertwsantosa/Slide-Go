@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { User } from 'firebase/auth';
+import { backend, type AuthUser } from './services/backend';
 import type {
   CharacterId,
   CountdownStep,
@@ -19,7 +19,6 @@ import { RaceEngine } from './game/RaceEngine';
 import { audioEngine } from './services/audioEngine';
 import { generateCustomPersona, generateCustomTrack } from './services/api';
 import { WebcamTracker } from './services/webcamTracker';
-import { signInWithGoogle, signOutUser, subscribeToAuth } from './services/firebase';
 import {
   deletePersonaFromCloud,
   loadLocalCustomPersonas,
@@ -119,8 +118,8 @@ function SlideAndGoApp() {
   const [raceResult, setRaceResult] = useState<RaceResultSummary | null>(null);
   const [touchMode, setTouchMode] = useState(false);
 
-  // Firebase Auth state
-  const [user, setUser] = useState<User | null>(null);
+  // Cloud Auth state (provider-neutral: Firebase default, Supabase optional)
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -137,7 +136,7 @@ function SlideAndGoApp() {
   kartRef.current = kartId;
   const isTrialRef = useRef<boolean>(isTrial);
   isTrialRef.current = isTrial;
-  const userRef = useRef<User | null>(user);
+  const userRef = useRef<AuthUser | null>(user);
   userRef.current = user;
   const settingsRef = useRef<RaceSettings>(settings);
   settingsRef.current = settings;
@@ -178,9 +177,9 @@ function SlideAndGoApp() {
     audioEngine.prewarmPersona(selectedPersona);
   }, [selectedPersona]);
 
-  // Firebase Auth subscription + cloud sync on sign-in
+  // Cloud Auth subscription + sync on sign-in
   useEffect(() => {
-    return subscribeToAuth((nextUser) => {
+    return backend.auth.subscribeToAuth((nextUser) => {
       setUser(nextUser);
       if (nextUser) {
         void (async () => {
@@ -444,6 +443,10 @@ function SlideAndGoApp() {
         }
       },
     });
+    tracker.setGestureModes({
+      jumpAction: settingsRef.current.jumpAction,
+      powerUpAction: settingsRef.current.powerUpAction,
+    });
     trackerRef.current = tracker;
 
     // Support ?autostart=1 query param to skip directly into playing
@@ -482,6 +485,14 @@ function SlideAndGoApp() {
   useEffect(() => {
     engineRef.current?.setPersona(selectedPersona);
   }, [selectedPersona]);
+
+  // Sync webcam gesture mode toggles to live tracker
+  useEffect(() => {
+    trackerRef.current?.setGestureModes({
+      jumpAction: settings.jumpAction,
+      powerUpAction: settings.powerUpAction,
+    });
+  }, [settings.jumpAction, settings.powerUpAction]);
 
   // Launch Race or Trial -> Calibration -> Countdown -> Race
   const launchSession = useCallback(
@@ -664,12 +675,12 @@ function SlideAndGoApp() {
     });
   };
 
-  // Firebase Auth handlers
+  // Cloud Auth handlers
   const handleSignIn = async () => {
     setAuthError(null);
     setAuthBusy(true);
     try {
-      await signInWithGoogle();
+      await backend.auth.signInWithGoogle();
     } catch (err) {
       setAuthError(
         err instanceof Error ? err.message : 'Google Sign-In failed or was cancelled.'
@@ -682,7 +693,7 @@ function SlideAndGoApp() {
   const handleSignOut = async () => {
     setAuthBusy(true);
     try {
-      await signOutUser();
+      await backend.auth.signOut();
     } finally {
       setAuthBusy(false);
     }
@@ -826,6 +837,8 @@ function SlideAndGoApp() {
           }}
           onStartQuickRace={() => launchSession(false, false)}
           signedInFirstName={signedInFirstName}
+          jumpAction={settings.jumpAction}
+          powerUpAction={settings.powerUpAction}
         />
       )}
 
@@ -853,6 +866,8 @@ function SlideAndGoApp() {
           webcamStream={webcamStream}
           muted={muted}
           touchMode={touchMode}
+          jumpAction={settings.jumpAction}
+          powerUpAction={settings.powerUpAction}
           onToggleMute={() => setMuted((prev) => !prev)}
           onRestart={() => launchSession(isTrial, true)}
           onPause={togglePause}

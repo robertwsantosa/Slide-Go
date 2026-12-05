@@ -3,14 +3,20 @@ import {
   FilesetResolver,
   PoseLandmarker,
 } from '@mediapipe/tasks-vision';
-import type { TrackerTelemetry } from '../game/types';
+import type { JumpGestureMode, PowerUpGestureMode, TrackerTelemetry } from '../game/types';
 import {
+  createHandRaiseState,
+  createHeadBobJumpState,
   createHeadTiltState,
   createShoulderShrugState,
   evaluateCalibrationSample,
+  type HandRaiseState,
+  type HeadBobJumpState,
   type HeadTiltState,
   type MouthJumpState,
   type ShoulderShrugState,
+  stepHandRaise,
+  stepHeadBobJump,
   stepHeadTiltSteering,
   stepMouthJump,
   stepShoulderShrug,
@@ -75,10 +81,16 @@ export class WebcamTracker {
   private lastVideoTime = -1;
   private lastTelemetryEmitMs = 0;
 
+  // Active gesture action modes (toggled live from Settings)
+  private jumpMode: JumpGestureMode = 'mouth_open';
+  private powerUpMode: PowerUpGestureMode = 'shoulder_shrug';
+
   // Input state machines (pure math from rules.ts)
   private headState: HeadTiltState = createHeadTiltState();
   private mouthState: MouthJumpState = { armed: true };
+  private headBobState: HeadBobJumpState = createHeadBobJumpState();
   private shrugState: ShoulderShrugState = createShoulderShrugState();
+  private handRaiseState: HandRaiseState = createHandRaiseState();
 
   // Calibration accumulators
   private calibrating = false;
@@ -109,6 +121,22 @@ export class WebcamTracker {
 
   public setCallbacks(callbacks: WebcamTrackerCallbacks): void {
     this.callbacks = callbacks;
+  }
+
+  public setGestureModes(modes: {
+    jumpAction: JumpGestureMode;
+    powerUpAction: PowerUpGestureMode;
+  }): void {
+    if (this.jumpMode !== modes.jumpAction) {
+      this.jumpMode = modes.jumpAction;
+      this.mouthState = { armed: true };
+      this.headBobState = createHeadBobJumpState(this.latestHeadY);
+    }
+    if (this.powerUpMode !== modes.powerUpAction) {
+      this.powerUpMode = modes.powerUpAction;
+      this.handRaiseState = createHandRaiseState();
+      this.shrugState = { ...this.shrugState, armed: true };
+    }
   }
 
   public getStream(): MediaStream | null {
@@ -145,12 +173,20 @@ export class WebcamTracker {
         baselineAngleDeg: this.calAngleSum / this.calFaceSamples,
       };
     }
+    const avgHeadY =
+      this.calPoseSamples > 0 ? this.calHeadY / this.calPoseSamples : this.latestHeadY;
+    this.headBobState = {
+      ...createHeadBobJumpState(avgHeadY),
+      initialized: true,
+    };
+    this.handRaiseState = createHandRaiseState();
+
     if (this.calPoseSamples > 0) {
       this.shrugState = {
         ...createShoulderShrugState(),
         baselineLeftY: this.calLeftY / this.calPoseSamples,
         baselineRightY: this.calRightY / this.calPoseSamples,
-        baselineHeadY: this.calHeadY / this.calPoseSamples,
+        baselineHeadY: avgHeadY,
         baselineWidth: Math.max(0.1, this.calWidth / this.calPoseSamples),
         calibrated: true,
       };
@@ -303,10 +339,18 @@ export class WebcamTracker {
               this.callbacks.onSteer(steer.laneDelta);
             }
 
-            const jump = stepMouthJump(this.mouthState, this.latestJawOpen);
-            this.mouthState = jump.state;
-            if (jump.triggered) {
-              this.callbacks.onJump();
+            if (this.jumpMode === 'mouth_open') {
+              const jump = stepMouthJump(this.mouthState, this.latestJawOpen);
+              this.mouthState = jump.state;
+              if (jump.triggered) {
+                this.callbacks.onJump();
+              }
+            } else {
+              const bob = stepHeadBobJump(this.headBobState, this.latestHeadY, now);
+              this.headBobState = bob.state;
+              if (bob.triggered) {
+                this.callbacks.onJump();
+              }
             }
           }
         } else {
@@ -327,18 +371,34 @@ export class WebcamTracker {
           const noseY = plm[0]?.y ?? this.latestHeadY;
 
           if (!this.calibrating) {
-            const shrug = stepShoulderShrug(
-              this.shrugState,
-              this.latestShoulderLeftY,
-              this.latestShoulderRightY,
-              this.latestShoulderWidth,
-              noseY,
-              now
-            );
-            this.shrugState = shrug.state;
-            this.latestLiftRatio = shrug.liftRatio;
-            if (shrug.triggered) {
-              this.callbacks.onPowerUp();
+            if (this.powerUpMode === 'shoulder_shrug') {
+              const shrug = stepShoulderShrug(
+                this.shrugState,
+                this.latestShoulderLeftY,
+                this.latestShoulderRightY,
+                this.latestShoulderWidth,
+                noseY,
+                now
+              );
+              this.shrugState = shrug.state;
+              this.latestLiftRatio = shrug.liftRatio;
+              if (shrug.triggered) {
+                this.callbacks.onPowerUp();
+              }
+            } else {
+              const raise = stepHandRaise(
+                this.handRaiseState,
+                this.latestShoulderLeftY,
+                this.latestShoulderRightY,
+                plm[15],
+                plm[16],
+                now
+              );
+              this.handRaiseState = raise.state;
+              this.latestLiftRatio = raise.raiseOffset;
+              if (raise.triggered) {
+                this.callbacks.onPowerUp();
+              }
             }
           }
         } else {
@@ -393,9 +453,13 @@ export class WebcamTracker {
         smoothedHeadAngleDeg: Math.round(this.headState.smoothedAngleDeg),
         relativeHeadAngleDeg: Math.round(relativeHeadAngleDeg),
         jawOpen: Number(this.latestJawOpen.toFixed(2)),
-        mouthJumpActive: !this.mouthState.armed,
+        mouthJumpActive:
+          this.jumpMode === 'mouth_open' ? !this.mouthState.armed : !this.headBobState.armed,
         shoulderLiftRatio: Number(this.latestLiftRatio.toFixed(3)),
-        shrugActive: !this.shrugState.armed,
+        shrugActive:
+          this.powerUpMode === 'shoulder_shrug'
+            ? !this.shrugState.armed
+            : !this.handRaiseState.armed,
         calibrated: this.shrugState.calibrated && !this.calibrating,
         calibrationProgress: Number(calProg.toFixed(2)),
         calibrationStatus: check.status,
