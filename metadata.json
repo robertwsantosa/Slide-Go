@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
-  "requestFramePermissions": [],
+  "name": "Slide & Go",
+  "description": "Quick-break 3D webcam-controlled kart racing game powered by MediaPipe head/mouth/shoulder tracking, Gemini 4 custom AI personas and tracks, and Firebase persistence.",
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

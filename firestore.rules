@@ -1,0 +1,194 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function userDocExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // ---- Pillar 2: Entity Validation Blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomPersona(data, userId, personaId) {
+      return data.keys().hasAll([
+          'ownerId', 'personaId', 'race_name', 'intro_sentence', 'start_announcement',
+          'voice_style', 'voice_name', 'obstacle_sequence', 'npc_personas', 'event_quips', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'personaId', 'race_name', 'intro_sentence', 'start_announcement',
+          'voice_style', 'voice_name', 'obstacle_sequence', 'npc_personas', 'event_quips', 'createdAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.personaId is string
+        && isValidId(data.personaId)
+        && data.personaId == personaId
+        && data.race_name is string && data.race_name.size() >= 1 && data.race_name.size() <= 60
+        && data.intro_sentence is string && data.intro_sentence.size() >= 1 && data.intro_sentence.size() <= 120
+        && data.start_announcement is string && data.start_announcement.size() >= 1 && data.start_announcement.size() <= 100
+        && data.voice_style is string && data.voice_style.size() >= 1 && data.voice_style.size() <= 140
+        && data.voice_name in ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']
+        && data.obstacle_sequence is list && data.obstacle_sequence.size() >= 1 && data.obstacle_sequence.size() <= 6 && data.obstacle_sequence[0] is string
+        && data.npc_personas is list && data.npc_personas.size() == 3 && data.npc_personas[0] is map
+        && data.event_quips is map
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCustomTrack(data, userId, trackId) {
+      return data.keys().hasAll([
+          'ownerId', 'trackId', 'name', 'theme_summary', 'environmentStyle',
+          'palette', 'segmentElevations', 'narrowSegmentIndices', 'hazardDensity', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'trackId', 'name', 'theme_summary', 'environmentStyle',
+          'palette', 'segmentElevations', 'narrowSegmentIndices', 'hazardDensity', 'createdAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.trackId is string
+        && isValidId(data.trackId)
+        && data.trackId == trackId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
+        && data.theme_summary is string && data.theme_summary.size() >= 1 && data.theme_summary.size() <= 180
+        && data.environmentStyle in ['neon_alley', 'cyber_highway', 'tropical_future', 'retro_arcade', 'sunset_boulevard']
+        && data.palette is map
+        && data.segmentElevations is list && data.segmentElevations.size() >= 6 && data.segmentElevations.size() <= 12 && data.segmentElevations[0] is string
+        && data.narrowSegmentIndices is list && data.narrowSegmentIndices.size() <= 3
+        && (data.narrowSegmentIndices.size() == 0 || data.narrowSegmentIndices[0] is int)
+        && data.hazardDensity is number && data.hazardDensity >= 0.4 && data.hazardDensity <= 1.2
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRaceHistoryEntry(data, userId, entryId) {
+      return data.keys().hasAll([
+          'ownerId', 'entryId', 'trackName', 'personaName', 'characterId', 'kartId',
+          'rank', 'finishTimeSec', 'topSpeedKmh', 'powerupsUsed', 'hitsTaken', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'entryId', 'trackName', 'personaName', 'characterId', 'kartId',
+          'rank', 'finishTimeSec', 'topSpeedKmh', 'powerupsUsed', 'hitsTaken', 'createdAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.entryId is string
+        && isValidId(data.entryId)
+        && data.entryId == entryId
+        && data.trackName is string && data.trackName.size() >= 1 && data.trackName.size() <= 50
+        && data.personaName is string && data.personaName.size() >= 1 && data.personaName.size() <= 60
+        && data.characterId in ['merlion', 'taurus', 'gemini', 'virgo']
+        && data.kartId in ['tissue_packet', 'paper_airplane', 'rooster_bowl', 'sg_mat', 'soup_spoon']
+        && data.rank is number && data.rank >= 1 && data.rank <= 4
+        && data.finishTimeSec is number && data.finishTimeSec >= 5 && data.finishTimeSec <= 600
+        && data.topSpeedKmh is number && data.topSpeedKmh >= 0 && data.topSpeedKmh <= 500
+        && data.powerupsUsed is number && data.powerupsUsed >= 0 && data.powerupsUsed <= 100
+        && data.hitsTaken is number && data.hitsTaken >= 0 && data.hitsTaken <= 100
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+
+      match /customPersonas/{personaId} {
+        allow get: if isValidId(userId) && isValidId(personaId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(personaId)
+          && isOwner(userId)
+          && isValidCustomPersona(incoming(), userId, personaId)
+          && incoming().createdAt == request.time
+          && userDocExists(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(personaId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /customTracks/{trackId} {
+        allow get: if isValidId(userId) && isValidId(trackId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(trackId)
+          && isOwner(userId)
+          && isValidCustomTrack(incoming(), userId, trackId)
+          && incoming().createdAt == request.time
+          && userDocExists(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(trackId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /raceHistory/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidRaceHistoryEntry(incoming(), userId, entryId)
+          && incoming().createdAt == request.time
+          && userDocExists(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

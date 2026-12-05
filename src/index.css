@@ -1,1 +1,62 @@
 @import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Chakra Petch', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    background-color: #090c14;
+    color: #f1f5f9;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-text-stroke {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px rgba(9, 12, 20, 0.92);
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.72);
+}
+
+.hud-title-stroke {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px rgba(9, 12, 20, 0.95);
+  text-shadow: 0 6px 20px rgba(0, 0, 0, 0.75);
+}
+
+/* Custom slim scrollbar for modals */
+.sg-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sg-scroll::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.5);
+  border-radius: 9999px;
+}
+
+.sg-scroll::-webkit-scrollbar-thumb {
+  background: rgba(245, 158, 11, 0.45);
+  border-radius: 9999px;
+}
+
+.sg-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.7);
+}

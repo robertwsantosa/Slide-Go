@@ -1,0 +1,242 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Owner-scoped racer profile document.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "displayName", "createdAt", "updatedAt"]
+    },
+    "CustomPersona": {
+      "title": "CustomPersona",
+      "description": "User-generated AI race persona pack stored under owner subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "personaId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "race_name": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1
+        },
+        "intro_sentence": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1
+        },
+        "start_announcement": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "voice_style": {
+          "type": "string",
+          "maxLength": 140,
+          "minLength": 1
+        },
+        "voice_name": {
+          "type": "string",
+          "enum": ["Puck", "Charon", "Kore", "Fenrir", "Zephyr"]
+        },
+        "obstacle_sequence": {
+          "type": "array"
+        },
+        "npc_personas": {
+          "type": "array"
+        },
+        "event_quips": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "personaId",
+        "race_name",
+        "intro_sentence",
+        "start_announcement",
+        "voice_style",
+        "voice_name",
+        "obstacle_sequence",
+        "npc_personas",
+        "event_quips",
+        "createdAt"
+      ]
+    },
+    "CustomTrack": {
+      "title": "CustomTrack",
+      "description": "Compact reusable AI-generated track configuration metadata (no raw photos).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trackId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 50,
+          "minLength": 1
+        },
+        "theme_summary": {
+          "type": "string",
+          "maxLength": 180,
+          "minLength": 1
+        },
+        "environmentStyle": {
+          "type": "string",
+          "enum": ["neon_alley", "cyber_highway", "tropical_future", "retro_arcade", "sunset_boulevard"]
+        },
+        "palette": {
+          "type": "object"
+        },
+        "segmentElevations": {
+          "type": "array"
+        },
+        "narrowSegmentIndices": {
+          "type": "array"
+        },
+        "hazardDensity": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "trackId",
+        "name",
+        "theme_summary",
+        "environmentStyle",
+        "palette",
+        "segmentElevations",
+        "narrowSegmentIndices",
+        "hazardDensity",
+        "createdAt"
+      ]
+    },
+    "RaceHistoryEntry": {
+      "title": "RaceHistoryEntry",
+      "description": "Completed competitive race record (Trial runs excluded).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entryId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trackName": {
+          "type": "string",
+          "maxLength": 50,
+          "minLength": 1
+        },
+        "personaName": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1
+        },
+        "characterId": {
+          "type": "string",
+          "enum": ["merlion", "taurus", "gemini", "virgo"]
+        },
+        "kartId": {
+          "type": "string",
+          "enum": ["tissue_packet", "paper_airplane", "rooster_bowl", "sg_mat", "soup_spoon"]
+        },
+        "rank": {
+          "type": "number"
+        },
+        "finishTimeSec": {
+          "type": "number"
+        },
+        "topSpeedKmh": {
+          "type": "number"
+        },
+        "powerupsUsed": {
+          "type": "number"
+        },
+        "hitsTaken": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "entryId",
+        "trackName",
+        "personaName",
+        "characterId",
+        "kartId",
+        "rank",
+        "finishTimeSec",
+        "topSpeedKmh",
+        "powerupsUsed",
+        "hitsTaken",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only racer profile."
+    },
+    "/users/{userId}/customPersonas/{personaId}": {
+      "schema": { "$ref": "#/entities/CustomPersona" },
+      "description": "Owner-only custom AI race persona packs."
+    },
+    "/users/{userId}/customTracks/{trackId}": {
+      "schema": { "$ref": "#/entities/CustomTrack" },
+      "description": "Owner-only custom Snap-and-Generate track configurations."
+    },
+    "/users/{userId}/raceHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/RaceHistoryEntry" },
+      "description": "Owner-only competitive race history log."
+    }
+  }
+}
